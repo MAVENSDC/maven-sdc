@@ -126,6 +126,12 @@ else:
                        "ngims_bundle/l3",
 					   "acc_bundle/l3"]
 
+# PPI collections whose PDS records have no start_date_time/stop_date_time
+# fields.  The month-by-month date-filtered query in walk_through_pds() always
+# returns 0 results for these, so they are queried once without a date filter
+# and then limited to the public release window using the date in the file name.
+ppi_undated_urls = ["maven.rose.raw:browse.bro%22"]
+
 general_basename_group = 'base'
 general_version_group = 'version'
 general_revision_group = 'revision'
