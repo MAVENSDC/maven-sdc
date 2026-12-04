@@ -832,6 +832,9 @@ def walk_through_pds(url, ppi=False):
     Returns: A list of files under that url that match maven science files
     '''
 
+    if ppi and any(url.endswith(u) for u in config.ppi_undated_urls):
+        return walk_through_undated_ppi(url)
+
     start_year = public_release_window_date_start.year
     end_year = public_release_window_date_end.year
     released_files_list = []
@@ -882,5 +885,47 @@ def walk_through_pds(url, ppi=False):
             # Find all science files
             science_files_found = list(set(re.findall(config.pds_regex, page_as_string)))
             released_files_list.extend(science_files_found)
+
+    return released_files_list
+
+
+# Pulls the date (and optional time) out of a MAVEN file name, e.g. 20231124 from mvn_rse_l0_bro_20231124T201401_v01_r00
+pds_file_date_regex = re.compile(r'_(?P<date>[0-9]{8})(?:[Tt][0-9]{6})?_v[0-9]+_r[0-9]+')
+
+
+def walk_through_undated_ppi(url):
+    '''Query a PPI collection whose records have no start_date_time/stop_date_time fields
+    (see config.ppi_undated_urls).  The collection is fetched in one query with no date
+    filter, then limited to the public release window using the date in each file name.
+    As in walk_through_pds(), the whole month containing the window end is included.
+    Arguments:
+        url: The PPI search URL for the collection (without config.ppi_suffix)
+    Returns: A list of files that match maven science files and fall inside the release window
+    '''
+    pds_data_url = url + config.ppi_suffix
+    try:
+        page = urlopen(pds_data_url)
+    except HTTPError:
+        logger.warning("The page [%s] doesn't appear to exist.", pds_data_url)
+        return []
+    try:
+        page_as_string = page.read().decode("utf-8")
+    except Exception:
+        logger.warning("The page [%s] could not be read.", pds_data_url)
+        return []
+
+    window_start = public_release_window_date_start.date()
+    _, end_day = monthrange(public_release_window_date_end.year, public_release_window_date_end.month)
+    window_end = public_release_window_date_end.date().replace(day=end_day)
+
+    released_files_list = []
+    for science_file in set(re.findall(config.pds_regex, page_as_string)):
+        m = pds_file_date_regex.search(science_file)
+        if m is None:
+            logger.warning("Could not find a date in the file name [%s].  Skipping.", science_file)
+            continue
+        file_date = datetime.datetime.strptime(m.group('date'), '%Y%m%d').date()
+        if window_start <= file_date <= window_end:
+            released_files_list.append(science_file)
 
     return released_files_list
