@@ -353,14 +353,12 @@ class PdsQueryMetadata():
 
             pds_released_files.sort()
 
-            next_pds_file = pds_released_files.pop(0)
-
             try:
                 for f in pds_released_files:
                     query = ScienceFilesMetadata.query.filter(operator.ge(ScienceFilesMetadata.file_root, f[0]))
                     query = query.filter(operator.le(ScienceFilesMetadata.file_root, f[0] + 'Z'))
                     for next_sfmd in query.yield_per(20):
-                        # Check if next_sfmd is the label file for the next_pds_file
+                        # Check if next_sfmd is the label file for the PDS file f
                         # With the above query ordering, label files always come first, so don't move on to the next
                         # file in pds_released files yet.
                         if self._valid_label_file(next_sfmd, f):
